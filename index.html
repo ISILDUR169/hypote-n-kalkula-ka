@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hypoteční kalkulačka</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; margin:0; padding:20px; background:#f5f6fa; }
+    h1 { font-size:1.5rem; margin-bottom:10px; }
+    .card { background:#fff; border-radius:10px; padding:15px; box-shadow:0 2px 6px rgba(0,0,0,.1); margin-bottom:15px; }
+    label { display:block; margin-top:8px; font-size:.9rem; }
+    input { width:100%; padding:6px 8px; margin-top:3px; border-radius:6px; border:1px solid #ccc; font-size:.9rem; }
+    button { margin-top:10px; padding:8px 14px; border-radius:6px; border:none; background:#27ae60; color:#fff; font-weight:600; cursor:pointer; }
+    button:hover { background:#1f8b4b; }
+    .result { margin-top:10px; font-size:.95rem; }
+    .small { font-size:.8rem; color:#777; }
+  </style>
+</head>
+<body>
+  <h1>Hypoteční kalkulačka</h1>
+
+  <div class="card">
+    <h2>Základní parametry hypotéky</h2>
+    <label>
+      Výše úvěru (Kč)
+      <input id="loan" type="number" step="1000" min="0" placeholder="např. 3 000 000" />
+    </label>
+    <label>
+      Roční úroková sazba (%)
+      <input id="rate" type="number" step="0.01" min="0" placeholder="např. 5.5" />
+    </label>
+    <label>
+      Doba splácení (roky)
+      <input id="years" type="number" step="1" min="1" placeholder="např. 30" />
+    </label>
+    <button onclick="compute()">Spočítat</button>
+    <div class="small">
+      Výpočet předpokládá klasickou anuitní hypotéku s měsíčními splátkami. [web:176][web:179]
+    </div>
+    <div id="mainResult" class="result"></div>
+  </div>
+
+  <div class="card">
+    <h2>Zůstatek hypotéky k určitému datu</h2>
+    <label>
+      Po kolika měsících od začátku tě zajímá zůstatek?
+      <input id="monthsPassed" type="number" step="1" min="0" placeholder="např. 60" />
+    </label>
+    <button onclick="computeRemaining()">Spočítat zůstatek</button>
+    <div id="balanceResult" class="result"></div>
+  </div>
+
+  <script>
+    let lastLoan = null;
+    let lastRate = null;
+    let lastYears = null;
+    let lastMonthlyPayment = null;
+
+    // Hlavní výpočet: měsíční splátka a základní přehled
+    function compute() {
+      const loan = parseFloat(document.getElementById('loan').value);
+      const rate = parseFloat(document.getElementById('rate').value);
+      const years = parseFloat(document.getElementById('years').value);
+
+      if (!loan || !rate || !years) {
+        alert('Vyplň výši úvěru, úrok a dobu splácení.');
+        return;
+      }
+
+      const r = rate / 100 / 12;        // měsíční úroková sazba [web:176][web:179]
+      const n = years * 12;             // počet měsíčních splátek
+
+      // anuitní splátka M = P * r * (1+r)^n / ((1+r)^n - 1) [web:176][web:179][web:185]
+      const M = loan * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+
+      lastLoan = loan;
+      lastRate = r;
+      lastYears = years;
+      lastMonthlyPayment = M;
+
+      const totalPaid = M * n;
+      const totalInterest = totalPaid - loan;
+
+      document.getElementById('mainResult').innerHTML = `
+        Měsíční splátka: <strong>${M.toFixed(2)} Kč</strong><br/>
+        Celkem zaplaceno za celé období: <strong>${totalPaid.toFixed(2)} Kč</strong><br/>
+        Z toho zaplacené úroky: <strong>${totalInterest.toFixed(2)} Kč</strong>
+      `;
+      document.getElementById('balanceResult').innerHTML = '';
+    }
+
+    // Výpočet zůstatku po k splátkách (k měsících)
+    function computeRemaining() {
+      if (lastLoan === null) {
+        alert('Nejdřív nahoře spočítej hypotéku.');
+        return;
+      }
+
+      const k = parseFloat(document.getElementById('monthsPassed').value);
+      if (isNaN(k) || k < 0) {
+        alert('Zadej počet měsíců (0 nebo více).');
+        return;
+      }
+
+      const P = lastLoan;
+      const r = lastRate;
+      const n = lastYears * 12;
+
+      const kk = Math.min(k, n); // víc než celkový počet měsíců nedává smysl
+
+      // vzorec na zůstatek: B_k = P*(1+r)^k - M * [((1+r)^k - 1)/r] [web:180][web:186][web:185]
+      const pow = Math.pow(1 + r, kk);
+      const balance = P * pow - lastMonthlyPayment * ((pow - 1) / r);
+
+      const paidPrincipal = P - balance;
+      const totalPaid = lastMonthlyPayment * kk;
+
+      document.getElementById('balanceResult').innerHTML = `
+        Po <strong>${kk}</strong> měsících:<br/>
+        Zůstatek hypotéky: <strong>${balance.toFixed(2)} Kč</strong><br/>
+        Splacená jistina: <strong>${paidPrincipal.toFixed(2)} Kč</strong><br/>
+        Celkem zaplaceno ve splátkách: <strong>${totalPaid.toFixed(2)} Kč</strong>
+      `;
+    }
+  </script>
+</body>
+</html>
